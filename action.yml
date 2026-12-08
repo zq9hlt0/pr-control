@@ -1,6 +1,6 @@
 name: PR negative control
 description: Run head pytest tests against base and head code and report transitions.
-author: Anish Pentyala
+author: zq9hlt0
 branding:
   icon: check-circle
   color: blue
