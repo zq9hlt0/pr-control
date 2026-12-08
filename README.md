@@ -588,7 +588,7 @@ steps:
     with:
       python-version: '3.12'
   # Replace REVIEWED_COMMIT with a full commit SHA you have reviewed.
-  - uses: anishpentyala/pr-control@REVIEWED_COMMIT
+  - uses: zq9hlt0/pr-control@REVIEWED_COMMIT
     with:
       base: ${{ github.event.pull_request.base.sha }}
       head: ${{ github.event.pull_request.head.sha }}
