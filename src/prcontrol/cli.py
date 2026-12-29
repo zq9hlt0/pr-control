@@ -13,6 +13,7 @@ from .core import (
     RunResult,
     load_failure_witnesses,
     check_failure_witnesses,
+    accept_witnessed_exceptions,
     changed_test_files,
     check_repo,
     cleanup,
@@ -142,6 +143,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             head_run = run_repeated_pytest(head_wt, head_wt, "head", targets, args.timeout, args.import_mode, args.test_support, args.repeats, args.per_test_source, args.require_clean_worktrees,
                                            ((head_wt, names),) if args.require_clean_overlays else ())
+        if expected_witnesses is not None:
+            accept_witnessed_exceptions(expected_witnesses, base_run)
         rows = verdicts(base_run, head_run)
         rows = annotate(rows, classify_tests(repo, base_sha, head_sha, [r["test"] for r in rows]))
         summary = Counter(r["verdict"] for r in rows)

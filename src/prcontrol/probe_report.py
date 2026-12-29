@@ -97,4 +97,6 @@ def valid_probe_report(data, returncode):
                 value = failure.get(key)
                 if value is not None and not isinstance(value, str):
                     return False
+            if type(failure.get('raised', False)) is not bool:
+                return False
     return True

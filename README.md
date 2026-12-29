@@ -336,7 +336,8 @@ rewrite tracebacks can hide this distinction. Always inspect failure evidence.
   supported.
 - Unexpected call exceptions (including unittest setup errors) are classified
   as execution errors, not assertion failures. This is conservative: a real
-  regression that raises an unexpected exception needs manual investigation.
+  regression that raises an unexpected exception needs manual investigation, or
+  a [base-failure witness](#optional-base-failure-witness-policy) that names it.
   Explicit `pytest.fail()` and missing `pytest.raises(...)` failures count as
   assertion evidence alongside `AssertionError`. This classifies the failure,
   not its cause; the bounded traceback still needs manual inspection.
@@ -398,7 +399,14 @@ pr-control . --base BASE --head HEAD --targets tests/test_calc.py \
 
 Every named test must have a `fix_confirmed` transition, and every collected
 occurrence in every base attempt must contain the literal fragment in its call
-assertion exception message. Explicit `pytest.fail` messages are supported.
+exception message. Explicit `pytest.fail` messages are supported.
+
+A bug often shows as a crash: the test calls the code and it raises
+`ValueError`. That is an execution error by default, because a test calling
+something new on base also raises. Naming the test with a fragment of the
+crash's message counts it as the base failure, so the row can be
+`fix_confirmed`. This only applies to an exception raised in the test's call
+phase, not in fixtures or unittest setup and teardown.
 Only the first 8,000 characters of each exception message are retained; a
 fragment outside that bound cannot match. Regex syntax has no special meaning. Matching a test's source line, comment or
 traceback context alone is insufficient. Missing/unselected nodes, skipped tests,

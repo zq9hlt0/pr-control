@@ -110,7 +110,7 @@ def render_markdown(payload: dict) -> str:
         policy = payload["base_failure_witness"]
         lines += ["", "## Base failure witness policy", "",
                   f"- passed: {policy['passed']}",
-                  "- literal assertion exception-message matching only; not a causal proof"]
+                  "- literal exception-message matching only; not a causal proof"]
         for expected in policy["expectations"]:
             lines.append(f"- {_inline(expected['test'])}: matched {expected['matched']}; literal {_inline(expected['literal_message'])}")
             lines.extend(f"  - {reason}" for reason in expected["reasons"])

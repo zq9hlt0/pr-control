@@ -104,9 +104,11 @@ def pytest_runtest_makereport(item, call):
             and frame.f_code.co_name in {"_callSetUp", "_callTearDown", "_callCleanup"}
             for frame, _ in traceback.walk_tb(call.excinfo.tb)
         )
-        report.pr_control_execution_error = lifecycle_failure or not call.excinfo.errisinstance(
-            (AssertionError, pytest.fail.Exception)
-        )
+        asserted = call.excinfo.errisinstance((AssertionError, pytest.fail.Exception))
+        report.pr_control_execution_error = lifecycle_failure or not asserted
+        # An exception the test body let through: an error, unless a failure
+        # witness names it.
+        report.pr_control_raised = not lifecycle_failure and not asserted
 
 
 
@@ -142,6 +144,8 @@ def pytest_runtest_logreport(report):
             "exception_message": getattr(report, "pr_control_exception_message", None),
             "traceback": str(report.longrepr)[-8000:],
             "subtest": str(getattr(report, "context", "")) or None,
+            "raised": bool(getattr(report, "pr_control_raised", False)
+                           and not retried and not hasattr(report, "context")),
         })
     rank = {"passed": 0, "skipped": 1, "failed": 2, "error": 3}
     previous = row.get(report.when)

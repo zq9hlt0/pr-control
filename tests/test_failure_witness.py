@@ -4,6 +4,7 @@ import subprocess
 import sys
 import pytest
 from prcontrol.core import load_failure_witnesses, PrControlError
+from prcontrol.probe_report import valid_probe_report
 
 
 def run(repo, base, head, tmp_path, expected=None, repeats=1):
@@ -186,3 +187,47 @@ def test_other():assert calc.VALUE in (0,1)
     assert data['suite_diff']['complete']
     assert data['verdicts'][0]['base_failure_details'][0]['exception_message'] is None
     if policy:assert not data['base_failure_witness']['passed']
+
+
+CRASH = 'def load():\n raise ValueError("no block found")'
+FIXED = 'def load():\n return {}'
+USES_LOAD = 'import calc\ndef test_fix():\n assert calc.load() == {}\n'
+
+
+@pytest.mark.parametrize('repeats', [1, 2])
+@pytest.mark.parametrize('fragment', [None, 'no block', 'something else'])
+def test_a_named_crash_on_base_counts(make_repo, tmp_path, fragment, repeats):
+    repo, base, head = make_repo({'calc.py': CRASH}, {'calc.py': FIXED, 'test_fix.py': USES_LOAD})
+    expected = None if fragment is None else {'test_fix.py::test_fix': fragment}
+    proc, data, _ = run(repo, base, head, tmp_path, expected, repeats=repeats)
+    if fragment == 'no block':
+        assert proc.returncode == 0, proc.stderr
+        assert data['summary'] == {'fix_confirmed': 1}
+        assert data['suite_diff']['complete']
+        assert data['base_failure_witness']['passed']
+    else:
+        assert proc.returncode == 1
+        assert data['summary'] == {'unrunnable': 1}
+        assert not data['suite_diff']['complete']
+
+
+@pytest.mark.parametrize('test', [
+    'import calc, pytest\n@pytest.fixture\ndef data():\n return calc.load()\ndef test_fix(data):\n assert data == {}\n',
+    'import calc, unittest\nclass T(unittest.TestCase):\n def setUp(self):\n  self.data = calc.load()\n'
+    ' def test_fix(self):\n  assert self.data == {}\n',
+])
+def test_a_crash_in_setup_cannot_be_named(make_repo, tmp_path, test):
+    node = 'test_fix.py::T::test_fix' if 'TestCase' in test else 'test_fix.py::test_fix'
+    repo, base, head = make_repo({'calc.py': CRASH}, {'calc.py': FIXED, 'test_fix.py': test})
+    proc, data, _ = run(repo, base, head, tmp_path, {node: 'no block'})
+    assert proc.returncode == 1
+    assert data['summary'] == {'unrunnable': 1}
+    assert not data['base_failure_witness']['passed']
+
+
+@pytest.mark.parametrize('raised,valid', [(True, True), (False, True), ('yes', False), (1, False)])
+def test_raised_must_be_a_boolean(raised, valid):
+    detail = {'phase': 'call', 'classification': 'error', 'traceback': '', 'raised': raised}
+    data = {'exitstatus': 1, 'tests': {'t': {'call': 'error'}}, 'collected': ['t'], 'finished': ['t'],
+            'collection_errors': [], 'imports': {}, 'failure_details': {'t': [detail]}}
+    assert valid_probe_report(data, 1) is valid

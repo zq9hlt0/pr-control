@@ -22,7 +22,7 @@ import tempfile
 import signal
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from collections import Counter
 from pathlib import Path
 
@@ -555,6 +555,37 @@ def load_failure_witnesses(path: Path) -> dict[str, str]:
     return data
 
 
+def _attempts(run: RunResult) -> list[dict]:
+    return run.attempts or [{"attempt": 1, "failure_details": run.failure_details,
+                             "collected_counts": run.collected_counts}]
+
+
+def _witnessed(detail: dict, fragment: str) -> bool:
+    """A call failure, asserted or raised, that carries the expected message."""
+    return (detail.get("phase") == "call"
+            and (detail.get("classification") == "failed" or detail.get("raised") is True)
+            and isinstance(detail.get("exception_message"), str)
+            and fragment in detail["exception_message"])
+
+
+def accept_witnessed_exceptions(expected: dict[str, str], base_run: RunResult) -> None:
+    """Count an exception on base as a failure when a witness named it.
+
+    A crash is otherwise an execution error, since the test may only be calling
+    something the base does not have. Naming the test and the message says this
+    crash is the bug. Every occurrence of every attempt has to match.
+    """
+    for node, fragment in expected.items():
+        def matches(attempt):
+            details = attempt.get("failure_details", {}).get(node, [])
+            count = attempt.get("collected_counts", {}).get(node, 0)
+            return count and len(details) == count and all(_witnessed(d, fragment) for d in details)
+
+        if all(matches(attempt) for attempt in _attempts(base_run)):
+            base_run.outcomes = [replace(o, outcome="failed") if o.nodeid == node and o.outcome == "error"
+                                 else o for o in base_run.outcomes]
+
+
 def check_failure_witnesses(expected: dict[str, str], rows: list[dict], base_run: RunResult) -> dict:
     """Gate on matching failure messages for every occurrence and attempt.
 
@@ -562,8 +593,7 @@ def check_failure_witnesses(expected: dict[str, str], rows: list[dict], base_run
     source text or traceback context is deliberately insufficient.
     """
     by_node = {row["test"]: row for row in rows}
-    attempts = base_run.attempts or [{"attempt": 1, "failure_details": base_run.failure_details,
-                                    "collected_counts": base_run.collected_counts}]
+    attempts = _attempts(base_run)
     results = []
     for node, fragment in expected.items():
         reasons = []
@@ -574,10 +604,8 @@ def check_failure_witnesses(expected: dict[str, str], rows: list[dict], base_run
             count = attempt.get("collected_counts", {}).get(node, 0)
             if not count or len(details) != count:
                 reasons.append(f"attempt {attempt['attempt']}: missing failure evidence for every collected occurrence")
-            elif any(d.get("phase") != "call" or d.get("classification") != "failed"
-                     or not isinstance(d.get("exception_message"), str)
-                     or fragment not in d["exception_message"] for d in details):
-                reasons.append(f"attempt {attempt['attempt']}: assertion exception message does not match")
+            elif not all(_witnessed(d, fragment) for d in details):
+                reasons.append(f"attempt {attempt['attempt']}: exception message does not match")
         results.append({"test": node, "literal_message": fragment, "matched": not reasons, "reasons": reasons})
     return {"passed": all(row["matched"] for row in results), "expectations": results}
 
