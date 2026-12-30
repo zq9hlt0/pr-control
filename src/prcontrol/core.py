@@ -606,7 +606,10 @@ def check_failure_witnesses(expected: dict[str, str], rows: list[dict], base_run
                 reasons.append(f"attempt {attempt['attempt']}: missing failure evidence for every collected occurrence")
             elif not all(_witnessed(d, fragment) for d in details):
                 reasons.append(f"attempt {attempt['attempt']}: exception message does not match")
-        results.append({"test": node, "literal_message": fragment, "matched": not reasons, "reasons": reasons})
+        raised = any(detail.get("raised") is True for attempt in attempts
+                     for detail in attempt.get("failure_details", {}).get(node, []))
+        results.append({"test": node, "literal_message": fragment, "matched": not reasons,
+                        "raised_on_base": raised, "reasons": reasons})
     return {"passed": all(row["matched"] for row in results), "expectations": results}
 
 

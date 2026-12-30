@@ -35,6 +35,8 @@ def test_message_gate(make_repo,tmp_path,monkeypatch,parallel,match):
     assert data['base_failure_witness']['passed'] is match
     assert 'Base failure witness policy' in md
     assert data['verdicts'][0]['base_failure_details'][0]['exception_message']
+    assert not data['base_failure_witness']['expectations'][0]['raised_on_base']
+    assert 'raised an exception' not in md
 
 
 def test_source_context_is_not_message_evidence(make_repo,tmp_path):
@@ -199,7 +201,11 @@ USES_LOAD = 'import calc\ndef test_fix():\n assert calc.load() == {}\n'
 def test_a_named_crash_on_base_counts(make_repo, tmp_path, fragment, repeats):
     repo, base, head = make_repo({'calc.py': CRASH}, {'calc.py': FIXED, 'test_fix.py': USES_LOAD})
     expected = None if fragment is None else {'test_fix.py::test_fix': fragment}
-    proc, data, _ = run(repo, base, head, tmp_path, expected, repeats=repeats)
+    proc, data, md = run(repo, base, head, tmp_path, expected, repeats=repeats)
+    assert 'base: call / error (raised an exception)' in md
+    if expected:
+        assert data['base_failure_witness']['expectations'][0]['raised_on_base']
+        assert 'base raised an exception rather than failing an assertion' in md
     if fragment == 'no block':
         assert proc.returncode == 0, proc.stderr
         assert data['summary'] == {'fix_confirmed': 1}

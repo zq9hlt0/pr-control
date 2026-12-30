@@ -112,7 +112,8 @@ def render_markdown(payload: dict) -> str:
                   f"- passed: {policy['passed']}",
                   "- literal exception-message matching only; not a causal proof"]
         for expected in policy["expectations"]:
-            lines.append(f"- {_inline(expected['test'])}: matched {expected['matched']}; literal {_inline(expected['literal_message'])}")
+            crash = "; base raised an exception rather than failing an assertion" if expected.get("raised_on_base") else ""
+            lines.append(f"- {_inline(expected['test'])}: matched {expected['matched']}; literal {_inline(expected['literal_message'])}{crash}")
             lines.extend(f"  - {reason}" for reason in expected["reasons"])
     detailed = [row for row in payload["verdicts"] if row.get("base_failure_details") or row.get("head_failure_details")]
     if detailed:
@@ -121,7 +122,8 @@ def render_markdown(payload: dict) -> str:
             lines += ["", f"### {_inline(row['test'])}"]
             for ref in ("base", "head"):
                 for failure in row.get(f"{ref}_failure_details", []):
-                    lines += ["", f"{ref}: {failure['phase']} / {failure['classification']}", ""]
+                    raised = " (raised an exception)" if failure.get("raised") else ""
+                    lines += ["", f"{ref}: {failure['phase']} / {failure['classification']}{raised}", ""]
                     lines += _code_block(failure['traceback'])
     sd = payload["suite_diff"]
     lines += [
