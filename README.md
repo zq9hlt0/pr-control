@@ -358,7 +358,7 @@ rewrite tracebacks can hide this distinction. Always inspect failure evidence.
 
 ## License
 
-MIT. Built with AI assistance. Tests cover documented scenarios, not all possible environments.
+MIT. Tests cover documented scenarios, not all possible environments.
 
 Duplicate test IDs are aggregated conservatively by worst phase outcome. Equal
 occurrence counts make the selected suite comparable; they do not attribute
