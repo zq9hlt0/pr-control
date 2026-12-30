@@ -267,6 +267,11 @@ Exit codes: `0` ran clean, `1` input/environment error (same commit, missing
 ref, nothing to run), `2` with `--fail-on regression` (new failures on head)
 or `--fail-on no-control` (no test shows `fix_confirmed`).
 
+Exit `1` also covers an incomplete comparison. The reason is printed to stderr,
+so it shows in a CI log even when both reports are written to files. When a
+test imports a module that sits next to it, the message names the
+`--test-support` directory to try.
+
 ## Requirements
 
 - Python >= 3.9, pytest (run pr-control with the interpreter whose

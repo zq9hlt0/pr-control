@@ -25,6 +25,7 @@ from .core import (
 )
 from .report import render_json, render_markdown
 from .changes import annotate, classify_tests
+from .explain import incomplete_reasons
 from .overlay import plan_overlay, apply_overlay, check_overlay_context
 
 
@@ -181,6 +182,8 @@ def main(argv: list[str] | None = None) -> int:
             args.json_out.write_text(js)
         if not args.md_out and not args.json_out:
             sys.stdout.write(md)
+        for reason in incomplete_reasons(payload, head_wt, not args.overlay_tests):
+            print(f"pr-control: {reason}", file=sys.stderr)
 
         if expected_witnesses is not None and not payload["base_failure_witness"]["passed"]:
             print("pr-control: base failure witness policy not satisfied", file=sys.stderr)
@@ -197,8 +200,11 @@ def main(argv: list[str] | None = None) -> int:
         if not payload["suite_diff"]["complete"]:
             return 1
         if args.fail_on == "regression" and payload["suite_diff"]["new_failures_on_head"]:
+            print(f"pr-control: {len(payload['suite_diff']['new_failures_on_head'])} new failure(s) on head (--fail-on regression)", file=sys.stderr)
             return 2
         if args.fail_on == "no-control" and summary.get("fix_confirmed", 0) == 0:
+            counts = ", ".join(f"{name}: {count}" for name, count in sorted(summary.items()))
+            print(f"pr-control: no test shows fix_confirmed (--fail-on no-control); {counts}", file=sys.stderr)
             return 2
         return 0
     except (PrControlError, OSError) as exc:
