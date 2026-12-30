@@ -339,7 +339,9 @@ rewrite tracebacks can hide this distinction. Always inspect failure evidence.
   regression that raises an unexpected exception needs manual investigation, or
   a [base-failure witness](#optional-base-failure-witness-policy) that names it.
   Explicit `pytest.fail()` and missing `pytest.raises(...)` failures count as
-  assertion evidence alongside `AssertionError`. This classifies the failure,
+  assertion evidence alongside `AssertionError`. So does a `pytest.warns(...)`
+  failure that `filterwarnings = error` turns into the raised warning; a
+  witness then matches the `pytest.warns` message. This classifies the failure,
   not its cause; the bounded traceback still needs manual inspection.
   An AssertionError inside unittest setup cannot be separated from its test
   body by this diagnostic; inspect the failure before drawing conclusions.

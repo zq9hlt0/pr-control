@@ -10,6 +10,25 @@ _records = {}
 _test_source = {}
 
 
+def _reemitted_under_warns(excinfo):
+    """The pytest.warns failure hidden behind a re-emitted warning, or None.
+
+    When pytest.warns() fails, pytest 8 re-emits the warnings it did not match
+    while leaving the block. Under filterwarnings=error that warning is raised
+    and replaces the failure, which remains as its context.
+    """
+    failure = getattr(excinfo.value, "__context__", None)
+    if not (isinstance(excinfo.value, Warning) and isinstance(failure, pytest.fail.Exception)):
+        return None
+    frame = None
+    for frame, _ in traceback.walk_tb(excinfo.tb):
+        pass
+    if (frame is None or frame.f_globals.get("__name__") != "_pytest.recwarn"
+            or frame.f_code.co_name != "__exit__"):
+        return None
+    return failure
+
+
 @pytest.hookimpl(hookwrapper=True, tryfirst=True)
 def pytest_runtest_call(item):
     if not os.environ.get("PR_CONTROL_TEST_SOURCE"):
@@ -93,8 +112,9 @@ def pytest_runtest_makereport(item, call):
         # these as a failing regression assertion in the negative control.
         report.pr_control_execution_error = True
     elif report.when == "call" and report.failed:
+        warns_failure = _reemitted_under_warns(call.excinfo)
         try:
-            report.pr_control_exception_message = str(call.excinfo.value)[:8000]
+            report.pr_control_exception_message = str(warns_failure or call.excinfo.value)[:8000]
         except Exception:
             # Custom exception formatting may fail. Preserve ordinary outcome
             # collection; unavailable witness text must never become a match.
@@ -104,7 +124,8 @@ def pytest_runtest_makereport(item, call):
             and frame.f_code.co_name in {"_callSetUp", "_callTearDown", "_callCleanup"}
             for frame, _ in traceback.walk_tb(call.excinfo.tb)
         )
-        asserted = call.excinfo.errisinstance((AssertionError, pytest.fail.Exception))
+        asserted = (warns_failure is not None
+                    or call.excinfo.errisinstance((AssertionError, pytest.fail.Exception)))
         report.pr_control_execution_error = lifecycle_failure or not asserted
         # An exception the test body let through: an error, unless a failure
         # witness names it.
