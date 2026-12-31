@@ -54,3 +54,15 @@ def test_test_support_stays_on_head_beside_a_configured_entry(make_repo, tmp_pat
     )
     report, proc = compare(repo, base, head, tmp_path, "--test-support", "helpers")
     assert [row["verdict"] for row in report["verdicts"]] == ["fix_confirmed"], proc.stderr
+
+
+def test_test_support_wins_over_the_base_copy_of_the_helpers(make_repo, tmp_path):
+    repo, base, head = make_repo(
+        {"calc.py": BUGGY_CALC, "pytest.ini": CONFIGS["pytest.ini"].format(". helpers"),
+         "helpers/expected.py": "FIVE = 4\n"},
+        {"calc.py": FIXED_CALC, "helpers/expected.py": "FIVE = 5\n",
+         "tests/test_calc.py": "from calc import add\nfrom expected import FIVE\n\n\n"
+                               "def test_add():\n    assert add(2, 3) == FIVE\n"},
+    )
+    report, proc = compare(repo, base, head, tmp_path, "--test-support", "helpers")
+    assert [row["verdict"] for row in report["verdicts"]] == ["fix_confirmed"], proc.stderr

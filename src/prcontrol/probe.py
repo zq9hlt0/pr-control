@@ -24,16 +24,28 @@ def _in_selected_code(path):
     return Path(code) / relative
 
 
+def _is_support(path):
+    support = json.loads(os.environ["PR_CONTROL_TREES"])[2]
+    return Path(path).resolve() in [Path(entry).resolve() for entry in support]
+
+
 def _repoint_sys_path():
-    # pytest 9 applies pythonpath before any -p plugin is imported. --test-support
-    # directories stay: their PYTHONPATH entry is the last one naming them.
-    head, code, support = json.loads(os.environ["PR_CONTROL_TREES"])
+    # pytest 9 applies pythonpath before any -p plugin is imported. A
+    # --test-support directory named there is dropped from its early position,
+    # leaving the PYTHONPATH entry (the last one) that follows the source.
+    head, code, _ = json.loads(os.environ["PR_CONTROL_TREES"])
     if head == code:
         return
     last = {entry: index for index, entry in enumerate(sys.path)}
+    kept = []
     for index, entry in enumerate(sys.path):
-        if entry and not (entry in support and index == last[entry]):
-            sys.path[index] = str(_in_selected_code(entry))
+        if not entry:
+            kept.append(entry)
+        elif not _is_support(entry):
+            kept.append(str(_in_selected_code(entry)))
+        elif index == last[entry]:
+            kept.append(entry)
+    sys.path[:] = kept
 
 
 if "PR_CONTROL_TREES" in os.environ:
@@ -44,8 +56,10 @@ if "PR_CONTROL_TREES" in os.environ:
 def pytest_load_initial_conftests(early_config):
     # pytest 7 and 8 apply pythonpath in this hook, after us: change the value
     # they will read. getini returns its cached list.
+    if "PR_CONTROL_TREES" not in os.environ:
+        return
     paths = early_config.getini("pythonpath")
-    paths[:] = [_in_selected_code(path) for path in paths]
+    paths[:] = [_in_selected_code(path) for path in paths if not _is_support(path)]
 
 
 def _reemitted_under_warns(excinfo):
