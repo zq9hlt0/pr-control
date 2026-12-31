@@ -10,6 +10,44 @@ _records = {}
 _test_source = {}
 
 
+def _in_selected_code(path):
+    """The selected code tree's copy of a path inside the head (test) tree.
+
+    pytest resolves its pythonpath option against the config file, which is
+    always the head tree's, so the base run would otherwise import head source.
+    """
+    head, code, _ = json.loads(os.environ["PR_CONTROL_TREES"])
+    try:
+        relative = Path(path).resolve().relative_to(head)
+    except ValueError:
+        return path
+    return Path(code) / relative
+
+
+def _repoint_sys_path():
+    # pytest 9 applies pythonpath before any -p plugin is imported. --test-support
+    # directories stay: their PYTHONPATH entry is the last one naming them.
+    head, code, support = json.loads(os.environ["PR_CONTROL_TREES"])
+    if head == code:
+        return
+    last = {entry: index for index, entry in enumerate(sys.path)}
+    for index, entry in enumerate(sys.path):
+        if entry and not (entry in support and index == last[entry]):
+            sys.path[index] = str(_in_selected_code(entry))
+
+
+if "PR_CONTROL_TREES" in os.environ:
+    _repoint_sys_path()
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_load_initial_conftests(early_config):
+    # pytest 7 and 8 apply pythonpath in this hook, after us: change the value
+    # they will read. getini returns its cached list.
+    paths = early_config.getini("pythonpath")
+    paths[:] = [_in_selected_code(path) for path in paths]
+
+
 def _reemitted_under_warns(excinfo):
     """The pytest.warns failure hidden behind a re-emitted warning, or None.
 

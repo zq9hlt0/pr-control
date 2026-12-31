@@ -219,7 +219,9 @@ def run_pytest(code_worktree: Path, test_worktree: Path, ref_name: str,
             env["PR_CONTROL_TEST_SOURCE"] = "1"
         else:
             env.pop("PR_CONTROL_TEST_SOURCE", None)
-        env.update(PR_CONTROL_REPORT=str(report), PR_CONTROL_PACKAGES=json.dumps(sorted(packages)))
+        env.update(PR_CONTROL_REPORT=str(report), PR_CONTROL_PACKAGES=json.dumps(sorted(packages)),
+                   PR_CONTROL_TREES=json.dumps([str(test_worktree.resolve()), str(code_worktree.resolve()),
+                                                support_dirs]))
         abs_targets = []
         for target in targets:
             file, *selectors = target.split("::")

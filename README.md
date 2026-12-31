@@ -67,7 +67,10 @@ Both refs run the **head version** of the tests; only the code under test
 changes. The base run is the negative control: the package resolves from a
 worktree of the base ref (via `PYTHONPATH`, cwd, and pytest's
 `--import-mode=importlib`, which stops pytest from prepending the head tree to
-`sys.path`). No project dependencies are installed by the verification command; refs run in
+`sys.path`). Entries in pytest's `pythonpath` option that point inside the
+repository are redirected to the same directory in the worktree being run,
+including a test-helper directory listed there; use `--test-support` for helpers
+the base run must take from head. No project dependencies are installed by the verification command; refs run in
 temporary `git worktree`s that are removed afterwards.
 
 Subprocess stdout and stderr are drained through pipes with bounded diagnostic
